@@ -611,9 +611,49 @@ function sidAtMap(x, y) {
   return S.sid[(y | 0) * S.W + (x | 0)];
 }
 let pan = null, lastMove = null;
+// touch: two fingers = pinch zoom + pan (cancels a one-finger stroke that just started)
+const touches = new Map(); let pinch = null;
+function pinchState() {
+  const [a, b] = [...touches.values()];
+  const r = glc.getBoundingClientRect();
+  const cx = ((a.x + b.x) / 2 - r.left) * dpr, cy = ((a.y + b.y) / 2 - r.top) * dpr;
+  return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx, cy };
+}
+function cancelStroke() {
+  if (!stroke) return;
+  const rev = stroke.ch.map(([s, b, a]) => [s, a, b]).reverse();
+  if (rev.length) { if (stroke.tool === 'dmz') setDmz(rev, false); else setOwners(rev, false); }
+  stroke = null; updateStats();
+}
+glc.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) {
+    cancelStroke(); pan = null; glc.classList.remove('panning');
+    const p = pinchState(); pinch = { ...p, tpp: S.view.tpp, mx: S.view.x + p.cx * S.view.tpp, my: S.view.y + p.cy * S.view.tpp };
+  }
+}, true);
+glc.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) {
+    e.stopImmediatePropagation();
+    const p = pinchState();
+    S.view.tpp = pinch.tpp * pinch.d / p.d; clampView();
+    S.view.x = pinch.mx - p.cx * S.view.tpp; S.view.y = pinch.my - p.cy * S.view.tpp; clampView(); need = true;
+  }
+}, true);
+const touchEnd = (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.delete(e.pointerId);
+  if (pinch) { e.stopImmediatePropagation(); if (touches.size < 2) pinch = null; pan = null; }
+};
+glc.addEventListener('pointerup', touchEnd, true);
+glc.addEventListener('pointercancel', touchEnd, true);
 glc.addEventListener('contextmenu', (e) => e.preventDefault());
 glc.addEventListener('pointerdown', (e) => {
-  glc.setPointerCapture(e.pointerId);
+  if (pinch) return;
+  try { glc.setPointerCapture(e.pointerId); } catch (_) {}
   const [mx, my] = mapAt(e); const s = sidAtMap(mx, my);
   if (e.button === 1 || e.button === 2 || (e.button === 0 && S.tool === 'browse' && !e.altKey)) {
     pan = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, moved: false, click: e.button === 0, s };
@@ -790,7 +830,10 @@ $('reset-all').onclick = () => modal('全部重置', '清除所有修改（领�
 // panel drag / min / close
 (() => {
   const p = $('panel'); let d = null;
-  $('p-head').addEventListener('pointerdown', (e) => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; $('p-head').setPointerCapture(e.pointerId); });
+  const narrow = () => matchMedia('(max-width: 700px)').matches;
+  if (narrow()) p.classList.add('min');
+  $('p-head').addEventListener('click', (e) => { if (narrow() && e.target.tagName !== 'BUTTON') p.classList.toggle('min'); });
+  $('p-head').addEventListener('pointerdown', (e) => { if (e.target.tagName === 'BUTTON' || narrow()) return; d = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; $('p-head').setPointerCapture(e.pointerId); });
   $('p-head').addEventListener('pointermove', (e) => { if (!d) return; p.style.left = clamp(e.clientX - d.x, 0, innerWidth - 60) + 'px'; p.style.top = clamp(e.clientY - d.y, 0, innerHeight - 26) + 'px'; });
   $('p-head').addEventListener('pointerup', () => { d = null; });
   $('p-min').onclick = () => p.classList.toggle('min');
@@ -934,11 +977,15 @@ async function boot() {
     try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d) loadSnapshot(d); } catch (e) { console.warn(e); }
     progress('排版国名…', 0.92);
     buildGrid(); makeStone(); loadMapFont();
-    resize(); fitView(); clampView();
+    resize(); fitView();
+    if (matchMedia('(max-width: 700px)').matches) {   // phones: start on Europe instead of a thin world strip
+      S.view.tpp = 900 / glc.width; S.view.x = 2700 - glc.width * S.view.tpp / 2; S.view.y = 470 - glc.height * S.view.tpp / 2;
+    }
+    clampView();
     if (document.fonts) { document.fonts.load('500 20px "Noto Sans SC"', '国').then(() => { need = true; }).catch(() => {}); }
     computeLabels();
     updateCard(); updateList(); updateStats(); updateInfo();
-    $('loading').classList.add('done');
+    $('loading').classList.add('done'); setTimeout(() => { $('loading').style.display = 'none'; }, 600);
     loop();
   } catch (e) {
     console.error(e); progress('出错：' + (e.message || e));
