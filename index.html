@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNO 地图编辑器 · 1962</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="labels"></canvas>
+</div>
+
+<div id="info">
+  <div id="info-mode">浏览</div>
+  <div id="info-hover">&nbsp;</div>
+</div>
+
+<div id="loading"><div class="ld-title">// TNO MAP EDITOR</div><div id="ld-msg">载入地图数据…</div><div class="ld-bar"><i id="ld-fill"></i></div></div>
+
+<button id="reopen" class="btn hidden">领土编辑</button>
+
+<div id="panel">
+  <div class="p-head" id="p-head">
+    <span class="p-title"><span class="dim">//</span> 领土编辑</span>
+    <span class="p-btns"><button id="p-min" title="折叠">–</button><button id="p-close" title="关闭">×</button></span>
+  </div>
+  <div class="p-body" id="p-body">
+    <div class="tabs" id="tabs">
+      <button data-tool="browse" class="on">浏览</button>
+      <button data-tool="paint">涂色</button>
+      <button data-tool="restore">还原</button>
+      <button data-tool="pick">吸取</button>
+      <button data-tool="dmz">非军事区</button>
+    </div>
+    <div class="row between">
+      <label class="chk"><input type="checkbox" id="whole"><i></i>整国</label>
+      <span><button class="btn" id="undo">撤销</button> <button class="btn" id="redo">重做</button></span>
+    </div>
+
+    <div class="card" id="cur-card">
+      <span class="sw" id="cur-sw"></span><b id="cur-name">—</b><span class="tag" id="cur-tag"></span><span class="cnt" id="cur-cnt"></span>
+    </div>
+    <div class="field"><span>中文名</span><input id="f-cn" type="text" spellcheck="false"></div>
+    <div class="field"><span>英文名</span><input id="f-en" type="text" spellcheck="false"></div>
+    <div class="field color">
+      <span>颜色</span>
+      <label class="sw big" id="f-sw"><input type="color" id="f-color"></label>
+      <input id="f-hex" type="text" maxlength="7" spellcheck="false">
+      <input id="f-r" type="number" min="0" max="255"><input id="f-g" type="number" min="0" max="255"><input id="f-b" type="number" min="0" max="255">
+    </div>
+    <div class="row"><button class="btn" id="del-country">删除这个国家…</button></div>
+
+    <div class="row search">
+      <input id="search" type="text" placeholder="搜索 TAG / 中文 / 英文" spellcheck="false">
+      <button class="btn" id="new-country">+ 新建</button>
+    </div>
+    <div class="list" id="list"></div>
+
+    <div class="row between stats">
+      <span id="stats">—</span>
+      <button class="btn" id="reset-all">全部重置</button>
+    </div>
+    <div class="row io">
+      <button class="btn" id="exp-json">导出存档</button>
+      <button class="btn" id="imp-json">导入存档</button>
+      <button class="btn" id="exp-png">导出图片</button>
+      <button class="btn" id="exp-hoi">导出 HOI4 脚本</button>
+      <input type="file" id="imp-file" accept=".json" hidden>
+    </div>
+    <div class="row toggles">
+      <label class="chk"><input type="checkbox" id="t-labels" checked><i></i>国名</label>
+      <label class="chk"><input type="checkbox" id="t-states" checked><i></i>州界</label>
+      <label class="chk"><input type="checkbox" id="t-lights" checked><i></i>城市灯光</label>
+      <label class="chk"><input type="checkbox" id="t-wrap" checked><i></i>横向循环</label>
+    </div>
+    <div class="help">左键点州 / 拖动涂色 · Shift+点 整国 · Alt+点 吸取 · 非军事区工具：点州切换，拖动按第一个州的结果批量设 · 右键或中键拖动平移 · 滚轮缩放 · B/E/H/I/D 切换工具 · Ctrl+Z/Y 撤销重做 · Esc 回到浏览</div>
+  </div>
+</div>
+
+<div id="modal" class="hidden"><div class="m-box"><div class="m-title" id="m-title"></div><div class="m-text" id="m-text"></div><div class="m-btns" id="m-btns"></div></div></div>
+
+<script src="app.js?v=2"></script>
+</body>
+</html>
